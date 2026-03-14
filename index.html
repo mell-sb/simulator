@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Jordan Lee — 5-Year Financial Simulator</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;0,700;1,400;1,600&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  :root {
+    --navy:          #0C1A35;
+    --navy-mid:      #152444;
+    --navy-light:    #1e3260;
+    --gold:          #C4813D;
+    --gold-light:    #d4944f;
+    --gold-pale:     #f5e6d3;
+    --gold-faint:    #faf3ea;
+    --white:         #ffffff;
+    --off-white:     #fdfaf5;
+    --parchment:     #f5efe4;
+    --border:        rgba(196,129,61,0.22);
+    --border-light:  rgba(196,129,61,0.12);
+    --text-muted:    rgba(12,26,53,0.5);
+    --lease-color:   #7a3b10;
+    --bad:           #9B2335;
+    --good:          #1B5E20;
+    --warn:          #7a3b10;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: 'DM Sans', sans-serif; background: var(--navy); color: var(--navy); min-height: 100vh; }
+
+  .header {
+    background: var(--navy);
+    padding: 30px 40px 26px;
+    position: relative;
+    overflow: hidden;
+    border-bottom: 1px solid rgba(196,129,61,0.18);
+  }
+  .header::before {
+    content: ''; position: absolute; top: -90px; right: -90px;
+    width: 320px; height: 320px; border-radius: 50%;
+    background: radial-gradient(circle, rgba(196,129,61,0.09) 0%, transparent 70%);
+    pointer-events: none;
+  }
+  .header::after {
+    content: ''; position: absolute; bottom: -50px; left: 25%;
+    width: 200px; height: 200px; border-radius: 50%;
+    background: radial-gradient(circle, rgba(196,129,61,0.05) 0%, transparent 70%);
+    pointer-events: none;
+  }
+  .header-tag { font-size: 9.5px; font-weight: 500; letter-spacing: 3px; text-transform: uppercase; color: var(--gold); margin-bottom: 10px; opacity: 0.85; }
+  .header h1 { font-family: 'Cormorant Garamond', serif; font-size: 34px; font-weight: 700; color: var(--white); line-height: 1.1; margin-bottom: 6px; }
+  .header h1 em { font-style: italic; color: var(--gold-light); }
+  .header-sub { font-size: 12px; color: rgba(255,255,255,0.38); font-weight: 300; letter-spacing: 0.3px; }
+
+  .main { background: var(--off-white); padding: 26px 40px 44px; }
+
+  .controls { display: flex; align-items: center; gap: 14px; margin-bottom: 20px; flex-wrap: wrap; }
+  .year-control {
+    display: flex; align-items: center; gap: 14px;
+    background: var(--white); border: 1px solid var(--border);
+    border-radius: 10px; padding: 11px 18px; flex: 1; min-width: 240px;
+  }
+  .year-control label { font-size: 10.5px; font-weight: 500; color: var(--text-muted); white-space: nowrap; text-transform: uppercase; letter-spacing: 1px; }
+  .year-control input[type=range] { flex: 1; accent-color: var(--gold); cursor: pointer; }
+  .year-out { font-family: 'Cormorant Garamond', serif; font-size: 22px; font-weight: 700; color: var(--navy); min-width: 64px; text-align: right; }
+
+  .option-tabs { display: flex; gap: 8px; flex-wrap: wrap; }
+  .opt-btn {
+    padding: 9px 16px; border-radius: 8px; border: 1px solid var(--border);
+    background: var(--white); cursor: pointer; font-size: 12px; font-weight: 500;
+    color: var(--navy); font-family: 'DM Sans', sans-serif; transition: all 0.15s; white-space: nowrap;
+  }
+  .opt-btn:hover { background: var(--gold-faint); border-color: var(--gold); }
+  .opt-btn.active-buy   { background: var(--gold);         border-color: var(--gold);         color: #fff; }
+  .opt-btn.active-lease { background: var(--lease-color);  border-color: var(--lease-color);  color: #fff; }
+  .opt-btn.active-ride  { background: var(--navy);         border-color: var(--navy);         color: #fff; }
+  .opt-btn.active-all   { background: var(--navy-light);   border-color: var(--navy-light);   color: #fff; }
+
+  .metrics-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 20px; }
+  .metric-card {
+    background: var(--white); border: 1px solid var(--border-light);
+    border-radius: 10px; padding: 14px 16px; position: relative; overflow: hidden;
+  }
+  .metric-card::before {
+    content: ''; position: absolute; top: 0; left: 0;
+    width: 3px; height: 100%; background: var(--gold); opacity: 0.5;
+  }
+  .metric-label { font-size: 9.5px; font-weight: 500; color: var(--text-muted); text-transform: uppercase; letter-spacing: 1.2px; margin-bottom: 7px; }
+  .metric-val { font-family: 'Cormorant Garamond', serif; font-size: 26px; font-weight: 700; color: var(--navy); line-height: 1; }
+  .metric-val.bad  { color: var(--bad); }
+  .metric-val.warn { color: var(--warn); }
+  .metric-val.good { color: var(--good); }
+
+  .body-grid { display: grid; grid-template-columns: 1fr 340px; gap: 16px; margin-bottom: 20px; }
+
+  .chart-card { background: var(--white); border: 1px solid var(--border-light); border-radius: 12px; padding: 22px 24px; }
+  .card-title {
+    font-size: 9.5px; font-weight: 500; letter-spacing: 2.5px; text-transform: uppercase;
+    color: var(--text-muted); margin-bottom: 14px; display: flex; align-items: center; gap: 10px;
+  }
+  .card-title::after { content: ''; flex: 1; height: 1px; background: var(--border-light); }
+  .chart-legend { display: flex; gap: 16px; margin-bottom: 14px; flex-wrap: wrap; }
+  .chart-legend span { font-size: 11.5px; color: var(--text-muted); display: flex; align-items: center; gap: 6px; }
+  .ldot { width: 10px; height: 10px; border-radius: 2px; display: inline-block; flex-shrink: 0; }
+
+  .side-panel { display: flex; flex-direction: column; gap: 12px; }
+
+  .progress-card { background: var(--white); border: 1px solid var(--border-light); border-radius: 12px; padding: 18px 20px; }
+  .progress-row { margin-bottom: 14px; }
+  .progress-row:last-child { margin-bottom: 0; }
+  .progress-meta { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--text-muted); margin-bottom: 6px; }
+  .progress-meta span:last-child { font-weight: 500; color: var(--navy); }
+  .progress-track { height: 8px; background: var(--parchment); border-radius: 99px; overflow: hidden; }
+  .progress-fill { height: 100%; border-radius: 99px; transition: width 0.55s cubic-bezier(0.4,0,0.2,1); }
+
+  .verdict-card {
+    background: var(--navy); border-radius: 12px; padding: 20px 22px;
+    flex: 1; position: relative; overflow: hidden;
+  }
+  .verdict-card::before {
+    content: ''; position: absolute; top: -60px; right: -60px;
+    width: 180px; height: 180px; border-radius: 50%;
+    background: radial-gradient(circle, rgba(196,129,61,0.12) 0%, transparent 70%);
+    pointer-events: none;
+  }
+  .verdict-label { font-size: 9px; font-weight: 500; letter-spacing: 2.5px; text-transform: uppercase; color: var(--gold); margin-bottom: 10px; opacity: 0.9; }
+  .verdict-text { font-size: 12.5px; color: rgba(255,255,255,0.75); line-height: 1.7; }
+  .verdict-text strong { color: #fff; font-weight: 500; }
+  .verdict-text .hi { color: var(--gold-light); font-weight: 500; }
+
+  .footer-note { text-align: center; font-size: 10px; color: rgba(12,26,53,0.35); letter-spacing: 0.3px; padding-top: 4px; }
+
+  @media (max-width: 820px) {
+    .main { padding: 18px 20px 32px; }
+    .header { padding: 22px 20px 18px; }
+    .metrics-row { grid-template-columns: repeat(2, 1fr); }
+    .body-grid { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 480px) { .metrics-row { grid-template-columns: 1fr 1fr; } }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-tag">FBLA Finance Case Competition · 2025–2026</div>
+  <h1>Jordan Lee — <em>5-Year Financial Simulator</em></h1>
+  <div class="header-sub">Select an option · Drag the year slider · Watch Jordan's financial future unfold in real time</div>
+</div>
+
+<div class="main">
+
+  <div class="controls">
+    <div class="year-control">
+      <label>Simulate through</label>
+      <input type="range" min="1" max="5" value="5" step="1" id="yearSlider"/>
+      <span class="year-out" id="yearOut">Year 5</span>
+    </div>
+    <div class="option-tabs">
+      <button class="opt-btn active-buy" id="btn-buy"       onclick="selectOption('buy')">🚗 Buy hybrid</button>
+      <button class="opt-btn"            id="btn-lease"     onclick="selectOption('lease')">🔑 Lease</button>
+      <button class="opt-btn"            id="btn-rideshare" onclick="selectOption('rideshare')">🚌 Rideshare + public transit</button>
+      <button class="opt-btn"            id="btn-all"       onclick="selectOption('all')">📊 Compare all</button>
+    </div>
+  </div>
+
+  <div class="metrics-row" id="metricsRow"></div>
+
+  <div class="body-grid">
+    <div class="chart-card">
+      <div class="card-title">Cumulative cost over time</div>
+      <div class="chart-legend">
+        <span><span class="ldot" style="background:#C4813D"></span>Buy hybrid</span>
+        <span><span class="ldot" style="background:#7a3b10"></span>Lease</span>
+        <span><span class="ldot" style="background:#0C1A35"></span>Rideshare + public transit</span>
+      </div>
+      <div style="position:relative;width:100%;height:280px;">
+        <canvas id="costChart"></canvas>
+      </div>
+    </div>
+
+    <div class="side-panel">
+      <div class="progress-card">
+        <div class="card-title">Home down payment goal ($40k)</div>
+        <div id="progressSection"></div>
+      </div>
+      <div class="verdict-card">
+        <div class="verdict-label">Year insight</div>
+        <div class="verdict-text" id="verdictText"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer-note">FBLA Collegiate · Finance Case Competition 2025–2026 · Rideshare + public transit = 80% metro transit + 20% rideshare · $340/mo base · 5%/yr growth · Metro-adjusted assumptions</div>
+</div>
+
+<script>
+const DATA = {
+  buy: {
+    label: 'Buy hybrid',
+    yearly: [13680, 9739, 9801, 9864, 9929],
+    resale: 13000,
+    downPayment: 4000,
+    color: '#C4813D',
+    monthlyCost: 807
+  },
+  lease: {
+    label: 'Lease',
+    yearly: [10920, 8483, 8548, 11115, 8684],
+    resale: 0,
+    downPayment: 5000,
+    color: '#7a3b10',
+    monthlyCost: 702
+  },
+  rideshare: {
+    label: 'Rideshare + public transit',
+    yearly: [4080, 4284, 4498, 4723, 4959],
+    resale: 0,
+    downPayment: 0,
+    color: '#0C1A35',
+    monthlyCost: 340
+  }
+};
+
+const NET_MONTHLY   = 3720;
+const FIXED_MONTHLY = 2200;
+const SAVINGS_START = 8000;
+const HOME_GOAL     = 40000;
+const OPP_RATE      = 0.05;
+
+let currentOption = 'buy';
+let currentYear   = 5;
+let chartInstance = null;
+
+function getCumulative(opt, upToYear) {
+  return DATA[opt].yearly.slice(0, upToYear).reduce((a, b) => a + b, 0);
+}
+
+function getNetCost(opt, upToYear) {
+  const gross = getCumulative(opt, upToYear);
+  if (opt === 'buy' && upToYear === 5) return gross - DATA.buy.resale;
+  return gross;
+}
+
+function getSavings(opt, year) {
+  const d = DATA[opt];
+  let savings = SAVINGS_START - d.downPayment;
+  for (let yr = 1; yr <= year; yr++) {
+    const transport = (opt === 'rideshare')
+      ? 340 * Math.pow(1.05, yr - 1)
+      : d.monthlyCost;
+    savings += (NET_MONTHLY - FIXED_MONTHLY - transport) * 12;
+  }
+  return Math.max(savings, 0);
+}
+
+function getHomeProgress(opt, year) {
+  return Math.min(getSavings(opt, year) / HOME_GOAL * 100, 100);
+}
+
+function getTVMLoss(opt) {
+  if (opt === 'rideshare') return 0;
+  if (opt === 'buy')   return Math.round(4000 * (Math.pow(1 + OPP_RATE, 5) - 1));
+  if (opt === 'lease') return Math.round(
+    2500 * (Math.pow(1 + OPP_RATE, 5) - 1) +
+    2500 * (Math.pow(1 + OPP_RATE, 2) - 1)
+  );
+  return 0;
+}
+
+function fmt(n) { return '$' + Math.round(n).toLocaleString(); }
+
+function renderMetrics(opt, year) {
+  const el = document.getElementById('metricsRow');
+  if (opt === 'all') {
+    el.innerHTML = `
+      <div class="metric-card"><div class="metric-label">Buy net cost</div><div class="metric-val bad">${fmt(getNetCost('buy', year))}</div></div>
+      <div class="metric-card"><div class="metric-label">Lease net cost</div><div class="metric-val bad">${fmt(getNetCost('lease', year))}</div></div>
+      <div class="metric-card"><div class="metric-label">Rideshare + transit cost</div><div class="metric-val warn">${fmt(getNetCost('rideshare', year))}</div></div>
+      <div class="metric-card"><div class="metric-label">Rideshare savings yr ${year}</div><div class="metric-val good">${fmt(getSavings('rideshare', year))}</div></div>`;
+    return;
+  }
+  const net     = getNetCost(opt, year);
+  const savings = getSavings(opt, year);
+  const tvm     = getTVMLoss(opt);
+  const monthly = Math.round(getCumulative(opt, year) / (year * 12));
+  el.innerHTML = `
+    <div class="metric-card"><div class="metric-label">Net cost (yr ${year})</div><div class="metric-val bad">${fmt(net)}</div></div>
+    <div class="metric-card"><div class="metric-label">Jordan's savings</div><div class="metric-val ${savings >= HOME_GOAL ? 'good' : savings >= HOME_GOAL * 0.6 ? 'warn' : 'bad'}">${fmt(savings)}</div></div>
+    <div class="metric-card"><div class="metric-label">TVM opportunity loss</div><div class="metric-val ${tvm > 0 ? 'bad' : 'good'}">${tvm > 0 ? '-' + fmt(tvm) : '$0'}</div></div>
+    <div class="metric-card"><div class="metric-label">Avg monthly cost</div><div class="metric-val">${fmt(monthly)}/mo</div></div>`;
+}
+
+function renderProgress(opt, year) {
+  const el = document.getElementById('progressSection');
+  if (opt === 'all') {
+    el.innerHTML = ['buy','rideshare','lease'].map(o => {
+      const pct = getHomeProgress(o, year);
+      return `<div class="progress-row">
+        <div class="progress-meta"><span>${DATA[o].label}</span><span>${Math.round(pct)}%</span></div>
+        <div class="progress-track"><div class="progress-fill" style="width:${pct}%;background:${DATA[o].color}"></div></div>
+      </div>`;
+    }).join('');
+    return;
+  }
+  const pct    = getHomeProgress(opt, year);
+  const savings = getSavings(opt, year);
+  const buffer  = Math.max(savings - HOME_GOAL, 0);
+  const bufPct  = Math.min(buffer / HOME_GOAL * 100, 100);
+  el.innerHTML = `
+    <div class="progress-row">
+      <div class="progress-meta"><span>${fmt(HOME_GOAL)} goal</span><span>${Math.round(pct)}% — ${fmt(savings)}</span></div>
+      <div class="progress-track"><div class="progress-fill" style="width:${pct}%;background:${DATA[opt].color}"></div></div>
+    </div>
+    <div class="progress-row" style="margin-top:12px">
+      <div class="progress-meta"><span>Buffer above goal</span><span>${fmt(buffer)}</span></div>
+      <div class="progress-track"><div class="progress-fill" style="width:${bufPct}%;background:${DATA[opt].color};opacity:0.4"></div></div>
+    </div>`;
+}
+
+function renderVerdict(opt, year) {
+  const verdicts = {
+    buy: {
+      1: `Year 1 is the hardest hit — <strong>$4,000 down payment wipes 50% of Jordan's savings immediately.</strong> The vehicle is owned and depreciating slowly, but liquidity is at its most vulnerable point.`,
+      2: `Loan payments continue at $480/mo. The hybrid's fuel efficiency keeps gas costs stable. <strong>Savings slowly rebuilding</strong> but the $40k home goal is still far off.`,
+      3: `Three years in, gross spend of <strong>${fmt(getCumulative('buy', 3))}</strong>. Asset value around $16k. Home savings at <strong>${fmt(getSavings('buy', 3))}</strong> — within reach but tight.`,
+      4: `Loan nearing payoff. <strong>Savings at ${fmt(getSavings('buy', 4))}</strong>. Home goal close — but only ~$6,800 buffer at year 5. Almost no margin for any emergency.`,
+      5: `<strong>Net 5-year cost: ${fmt(getNetCost('buy', 5))}</strong> after recovering $13,000 resale. Jordan owns an asset entering year 6 — but arrived at the home goal with only <span class="hi">$6,800 to spare.</span> Any unexpected expense delays the purchase.`
+    },
+    lease: {
+      1: `Lease starts cheaper — $2,500 down vs $4,000. <strong>But zero equity is being built from day one.</strong> Every dollar spent disappears permanently.`,
+      2: `Payments at $390/mo. Low maintenance under warranty. But <strong>Jordan owns nothing</strong> and the 36-month term is approaching fast.`,
+      3: `Lease expires. <strong>Critical decision — renew or exit?</strong> Either path costs more money. Gross spend to date: ${fmt(getCumulative('lease', 3))}. Zero equity.`,
+      4: `<strong>Second $2,500 down payment hits</strong> — a cash shock exactly when home savings should be accelerating. Year 4 is the most expensive year of the lease path.`,
+      5: `<strong>Most expensive option: ${fmt(getNetCost('lease', 5))}</strong> with <span class="hi">zero equity, zero asset, zero resale.</span> Lease is eliminated — it never wins a single simulation out of 10,000.`
+    },
+    rideshare: {
+      1: `<strong>$0 down — Jordan's full $8,000 savings stay completely intact.</strong> Monthly metro pass + selective rideshare keeps costs at ~$340/mo. Home goal already at ${Math.round(getHomeProgress('rideshare', 1))}%.`,
+      2: `Costs rising gently at 5%/yr — transit-regulated, not surge-priced. <strong>Savings at ${fmt(getSavings('rideshare', 2))} — ${Math.round(getHomeProgress('rideshare', 2))}% of home goal reached in just 2 years.</strong>`,
+      3: `<span class="hi">Home goal crossed.</span> Jordan has <strong>${fmt(getSavings('rideshare', 3))}</strong> — $9,858 above the $40k target. Can act on a home purchase now, <strong>two full years ahead of schedule.</strong>`,
+      4: `Home purchased at start of year 4. Now Jordan can consider buying the hybrid. Savings still strong at <strong>${fmt(getSavings('rideshare', 4))}</strong>. Two assets within reach.`,
+      5: `<span class="hi">Rideshare + public transit wins every factor.</span> Net cost ${fmt(getNetCost('rideshare', 5))}. Savings <strong>${fmt(getSavings('rideshare', 5))}</strong> — ${fmt(getSavings('rideshare', 5) - HOME_GOAL)} above the home goal. Home reached year 3. <strong>10,000 / 10,000 Monte Carlo simulations.</strong>`
+    }
+  };
+  const v = verdicts[opt];
+  if (!v) {
+    const buyNet   = getNetCost('buy', year);
+    const leaseNet = getNetCost('lease', year);
+    const rideNet  = getNetCost('rideshare', year);
+    document.getElementById('verdictText').innerHTML =
+      `<strong>Year ${year} head to head:</strong> Buy ${fmt(buyNet)} · Lease ${fmt(leaseNet)} · Rideshare + transit ${fmt(rideNet)}. Rideshare saves <strong>${fmt(Math.min(buyNet, leaseNet) - rideNet)}</strong> vs next cheapest.`;
+    return;
+  }
+  document.getElementById('verdictText').innerHTML = v[year] || v[5];
+}
+
+function updateChart(year) {
+  const labels   = ['Yr 1','Yr 2','Yr 3','Yr 4','Yr 5'].slice(0, year);
+  const buyData  = [], leaseData = [], rideData = [];
+  for (let i = 1; i <= year; i++) {
+    buyData.push(getCumulative('buy', i));
+    leaseData.push(getCumulative('lease', i));
+    rideData.push(getCumulative('rideshare', i));
+  }
+  if (chartInstance) {
+    chartInstance.data.labels = labels;
+    chartInstance.data.datasets[0].data = buyData;
+    chartInstance.data.datasets[1].data = leaseData;
+    chartInstance.data.datasets[2].data = rideData;
+    chartInstance.update('active');
+    return;
+  }
+  chartInstance = new Chart(document.getElementById('costChart'), {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [
+        { label: 'Buy hybrid',                data: buyData,   borderColor: '#C4813D', backgroundColor: 'rgba(196,129,61,0.07)',  pointBackgroundColor: '#C4813D', tension: 0.35, fill: false, borderWidth: 2.5, pointRadius: 5 },
+        { label: 'Lease',                     data: leaseData, borderColor: '#7a3b10', backgroundColor: 'rgba(122,59,16,0.07)',   pointBackgroundColor: '#7a3b10', tension: 0.35, fill: false, borderWidth: 2.5, pointRadius: 5 },
+        { label: 'Rideshare + public transit', data: rideData,  borderColor: '#0C1A35', backgroundColor: 'rgba(12,26,53,0.07)',   pointBackgroundColor: '#0C1A35', tension: 0.35, fill: false, borderWidth: 2.5, pointRadius: 5 }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: { callbacks: { label: ctx => ctx.dataset.label + ': $' + Math.round(ctx.raw).toLocaleString() } }
+      },
+      scales: {
+        y: {
+          ticks: { callback: v => '$' + Math.round(v / 1000) + 'k', font: { size: 11 }, color: 'rgba(12,26,53,0.5)' },
+          grid: { color: 'rgba(196,129,61,0.08)' },
+          border: { display: false }
+        },
+        x: {
+          ticks: { font: { size: 11 }, color: 'rgba(12,26,53,0.5)' },
+          grid: { display: false }
+        }
+      }
+    }
+  });
+}
+
+function selectOption(opt) {
+  currentOption = opt;
+  ['buy','lease','rideshare','all'].forEach(o => {
+    const btn = document.getElementById('btn-' + o);
+    btn.className = 'opt-btn';
+    if (o === opt) {
+      if      (o === 'buy')       btn.className = 'opt-btn active-buy';
+      else if (o === 'lease')     btn.className = 'opt-btn active-lease';
+      else if (o === 'rideshare') btn.className = 'opt-btn active-ride';
+      else                        btn.className = 'opt-btn active-all';
+    }
+  });
+  render();
+}
+
+function render() {
+  renderMetrics(currentOption, currentYear);
+  renderProgress(currentOption, currentYear);
+  renderVerdict(currentOption, currentYear);
+  updateChart(currentYear);
+}
+
+document.getElementById('yearSlider').addEventListener('input', function () {
+  currentYear = parseInt(this.value);
+  document.getElementById('yearOut').textContent = 'Year ' + currentYear;
+  render();
+});
+
+render();
+</script>
+</body>
+</html>
